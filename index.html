@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>لعبة الميزان</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0a0f1e;
+            --panel-color: #151b2d;
+            --secondary-bg: #1f2943;
+            --accent-color: #3b82f6;
+            --text-main: #ffffff;
+        }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+            height: 100dvh;
+            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes swing {
+            0%, 100% { transform: rotate(-10deg); }
+            50% { transform: rotate(10deg); }
+        }
+
+        .animate-swing { animation: swing 2s ease-in-out infinite; }
+        .beam-transition { transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+        .pan-counter-rotation { transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* هندسة الميزان الملحوم - (محمي تماماً من التغيير بناءً على طلبك الصارم) */
+        .welded-ring {
+            width: 12px; height: 12px;
+            background: #4a5568; border: 2px solid #cbd5e0;
+            border-radius: 50%; position: absolute; top: 50%;
+            transform: translateY(-50%); z-index: 50;
+            box-shadow: inset 0 0 2px rgba(0,0,0,0.8);
+            display: flex; justify-content: center;
+        }
+
+        .integrated-cord {
+            width: 1.5px; height: 55px;
+            background: #718096; position: absolute;
+            top: 8px; z-index: 10;
+        }
+
+        .theme-container {
+            display: flex; gap: 8px; justify-content: center;
+            padding: 8px 12px; background: rgba(0,0,0,0.4);
+            border-radius: 50px; border: 1px solid rgba(255,255,255,0.1);
+            width: fit-content; margin: 0 auto; backdrop-blur-md;
+        }
+
+        .theme-dot {
+            width: 18px; height: 18px; border-radius: 50%;
+            cursor: pointer; border: 2px solid rgba(255,255,255,0.4);
+            transition: transform 0.2s; flex-shrink: 0;
+        }
+        .theme-dot:active { transform: scale(1.3); }
+
+        .screen { display: none; height: 100%; flex-direction: column; }
+        .screen.active { display: flex; }
+
+        .btn-fancy {
+            background: linear-gradient(135deg, var(--accent-color), #1d4ed8);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        
+        .score-badge {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            padding: 4px 10px; border-radius: 10px;
+            font-weight: 900; box-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
+            border: 1px solid rgba(255,255,255,0.2);
+            display: flex; align-items: center; gap: 4px;
+            font-size: 11px; flex-shrink: 0;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        * { touch-action: manipulation; }
+
+        #check-btn {
+            border: 2px solid rgba(255,255,255,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .stages-list {
+            flex: 1; overflow-y: auto; padding: 10px;
+            mask-image: linear-gradient(to bottom, transparent, black 5%, black 95%, transparent);
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- شاشة البداية -->
+    <div id="screen-home" class="screen active justify-center items-center p-6 text-center">
+        <div class="theme-container mb-10" id="home-themes"></div>
+
+        <div class="mb-10">
+            <div class="w-24 h-24 bg-[var(--accent-color)] rounded-[2.2rem] flex items-center justify-center mx-auto mb-6 shadow-2xl animate-bounce">
+                <span class="text-5xl">⚖️</span>
+            </div>
+            <h1 class="text-4xl font-black mb-4 tracking-tighter text-white">لعبة الميزان</h1>
+            <div id="sync-text" class="text-[9px] text-slate-500 font-bold italic">جاري تحميل ذاكرة التخزين...</div>
+        </div>
+
+        <div class="space-y-4 w-full max-w-xs">
+            <button onclick="showScreen('screen-stages')" class="btn-fancy w-full py-4 rounded-3xl font-black text-xl mb-6 active:scale-95 transition-transform text-white">ابدأ اللعب</button>
+            <div class="p-5 bg-white/5 rounded-3xl border border-white/10 backdrop-blur-sm">
+                <div class="text-[12px] font-bold text-blue-300">إعداد الطالبة: نبراس آل بن سعيد - أول ٥</div>
+                <div class="text-[10px] text-slate-400 mt-2">إشراف المعلمة: فرحة العبد رب النبي</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- شاشة المراحل -->
+    <div id="screen-stages" class="screen p-6">
+        <div class="flex justify-between items-center mb-6 mt-4 text-white">
+            <button onclick="showScreen('screen-home')" class="text-slate-400 text-[10px] font-bold bg-white/5 px-3 py-2 rounded-lg">← القائمة</button>
+            <div class="score-badge">
+                <span id="global-score-display">٠</span>
+                <span>⭐</span>
+            </div>
+        </div>
+
+        <div class="theme-container mb-6" id="stages-themes"></div>
+
+        <h2 class="text-2xl font-black text-center mb-4 text-white">اختر المرحلة</h2>
+
+        <div class="stages-list no-scrollbar text-white" id="stages-grid">
+            <!-- سيتم إنشاء المراحل ديناميكياً هنا -->
+        </div>
+    </div>
+
+    <!-- شاشة اللعبة -->
+    <div id="screen-game" class="screen">
+        <div class="p-3 flex justify-between items-center bg-[var(--panel-color)] border-b border-white/5 z-[150] shrink-0 text-white">
+            <button onclick="showScreen('screen-stages')" class="w-9 h-9 bg-white/5 rounded-lg flex items-center justify-center text-sm z-[160]">🔙</button>
+            <div class="score-badge">
+                <span id="score">٠</span>
+                <span>⭐</span>
+            </div>
+        </div>
+        
+        <div class="theme-container mt-4" id="game-themes"></div>
+
+        <div class="bg-black/10 py-1.5 text-center border-b border-white/5 text-[9px] text-slate-400 font-bold mt-2">
+            إعداد: نبراس آل بن سعيد | إشراف: فرحة العبد رب النبي
+        </div>
+
+        <div class="flex-1 relative flex flex-col items-center justify-start p-4 min-h-0 pt-6">
+            <div class="bg-[var(--panel-color)] border-2 border-[var(--accent-color)]/30 rounded-3xl p-4 w-full max-w-[300px] shadow-2xl text-center mb-6">
+                <div id="current-stage-title" class="text-[var(--accent-color)] text-[8px] font-bold uppercase mb-1 tracking-widest">المرحلة الأولى</div>
+                <div id="top-question-text" class="text-xl font-black text-white leading-relaxed">٢٠٪ من ٣٩٢</div>
+            </div>
+
+            <div class="relative w-full max-w-[260px] h-[180px] flex justify-center items-center shrink-0">
+                <div class="absolute bottom-4 w-24 h-2 bg-[var(--secondary-bg)] rounded-full"></div>
+                <div class="absolute bottom-6 w-2 h-32 bg-gradient-to-t from-slate-700 to-slate-500 rounded-full"></div>
+                <div class="absolute top-[50px] w-5 h-5 bg-slate-200 rounded-full z-[60] border-[3px] border-slate-600 shadow-md"></div>
+
+                <div id="beam-wrapper" class="absolute top-[58px] w-full beam-transition z-30" style="transform: rotate(-10deg); transform-origin: center center;">
+                    <div class="w-full h-1.5 bg-gradient-to-b from-slate-300 to-slate-600 rounded-full relative">
+                        <div class="welded-ring left-[10%]">
+                            <div id="pan-left-container" class="pan-counter-rotation flex flex-col items-center" style="transform: rotate(10deg); transform-origin: center 6px;">
+                                <div class="integrated-cord"></div>
+                                <div class="w-20 min-h-[60px] bg-[var(--panel-color)] border-2 border-blue-500/40 rounded-b-[30px] flex flex-col items-center justify-center p-2 shadow-2xl backdrop-blur-sm translate-y-[55px]">
+                                    <span class="text-[6px] text-blue-400 font-black mb-1 opacity-60">المسألة</span>
+                                    <div id="pan-question-text" class="text-[9px] font-black text-center text-white leading-tight">٢٠٪ من ٣٩٢</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="welded-ring right-[10%]">
+                            <div id="pan-right-container" class="pan-counter-rotation flex flex-col items-center" style="transform: rotate(10deg); transform-origin: center 6px;">
+                                <div class="integrated-cord"></div>
+                                <div id="answer-box" class="w-20 min-h-[60px] bg-[var(--panel-color)] border-2 border-emerald-500/20 rounded-b-[30px] flex flex-col items-center justify-center p-2 shadow-2xl backdrop-blur-sm translate-y-[55px]">
+                                    <span class="text-[6px] text-emerald-400 font-black mb-1 opacity-60">تقديرك</span>
+                                    <div id="answer-text" class="text-lg font-black text-white">؟</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback" class="h-6 mt-14 flex items-center justify-center text-[10px] font-black"></div>
+        </div>
+
+        <div class="bg-[var(--panel-color)] p-4 pb-6 rounded-t-[3rem] border-t border-white/5 shadow-2xl shrink-0 z-[120]">
+            <div class="flex justify-between items-center mb-3 px-1">
+                <span class="text-slate-500 text-[10px] font-bold">السؤال <span id="q-idx-label">١</span> / <span id="total-q-label">٤</span></span>
+                <button onclick="showHint()" class="flex items-center gap-1.5 text-amber-500 text-[10px] font-black bg-amber-500/10 px-3 py-1.5 rounded-full active:scale-95 transition-transform z-[180]">💡 تلميح</button>
+            </div>
+            <div class="grid grid-cols-5 gap-2.5 mb-4 text-white" id="numpad"></div>
+            <div class="flex gap-3">
+                <button onclick="clearInput()" class="w-1/4 h-11 bg-slate-700/50 rounded-xl font-bold text-xs active:scale-95 border border-white/5 text-white">مسح</button>
+                <button id="check-btn" onclick="checkAnswer()" class="flex-1 h-11 rounded-xl font-black text-sm transition-all active:scale-95 shadow-lg border-2 text-white" disabled>تحقق من التوازن</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="hint-modal" class="fixed inset-0 z-[500] hidden items-center justify-center p-6 bg-black/80 backdrop-blur-md text-white" onclick="closeModal('hint-modal')">
+        <div class="bg-[var(--panel-color)] p-8 rounded-[3rem] border border-white/10 max-w-[320px] w-full text-center shadow-2xl" onclick="event.stopPropagation()">
+            <div class="w-14 h-14 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-500 text-2xl">💡</div>
+            <h2 class="text-xl font-black mb-3">كيف نحل؟</h2>
+            <p id="hint-text" class="text-slate-300 text-sm leading-relaxed mb-8"></p>
+            <button onclick="closeModal('hint-modal')" class="w-full py-4 bg-slate-700 rounded-2xl font-bold text-sm">فهمت!</button>
+        </div>
+    </div>
+
+    <div id="win-modal" class="fixed inset-0 z-[600] hidden items-center justify-center p-6 bg-black/95 backdrop-blur-xl text-white">
+        <div class="text-center p-6 w-full max-w-sm">
+            <div class="text-7xl mb-6 animate-bounce">🏆</div>
+            <h2 class="text-4xl font-black mb-2">ممتاز!</h2>
+            <p class="text-slate-400 text-lg mb-12">لقد وازنتِ جميع المسائل بكل تميز وإتقان</p>
+            <button onclick="closeWinModalAndGoBack()" class="px-16 py-5 bg-blue-600 rounded-3xl font-black text-xl shadow-2xl w-full active:scale-95">العودة للمراحل</button>
+        </div>
+    </div>
+
+    <script>
+        const toAr = (n) => n.toString().replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+
+        const themes = {
+            dark: { bg: '#0a0f1e', panel: '#151b2d', secondary: '#1f2943', accent: '#3b82f6' },
+            royal: { bg: '#2e1065', panel: '#4c1d95', secondary: '#5b21b6', accent: '#a78bfa' },
+            emerald: { bg: '#064e3b', panel: '#065f46', secondary: '#047857', accent: '#34d399' },
+            rose: { bg: '#831843', panel: '#9d174d', secondary: '#be123c', accent: '#fb7185' },
+            midnight: { bg: '#1e1b4b', panel: '#312e81', secondary: '#3730a3', accent: '#6366f1' },
+            sunset: { bg: '#7c2d12', panel: '#9a3412', secondary: '#af3a03', accent: '#fb923c' },
+            ocean: { bg: '#0c4a6e', panel: '#075985', secondary: '#0369a1', accent: '#38bdf8' },
+            lavender: { bg: '#4c1d95', panel: '#5b21b6', secondary: '#6d28d9', accent: '#c084fc' }
+        };
+
+        const levelsData = {
+            1: { title: "تقدير النسبة المئوية", questions: [
+                { q: "٢٠٪ من ٣٩٢", a: 80, hint: "قرب ٣٩٢ إلى ٤٠٠. العشرون بالمئة هي الخُمس (١/٥). ٤٠٠ ÷ ٥ = ٨٠" },
+                { q: "٧٨٪ من ١١٢", a: 88, hint: "قرب ٧٨٪ إلى ٨٠٪ وقرب ١١٢ إلى ١١٠. ٨٠٪ من ١١٠ تساوي ٨٨" },
+                { q: "٥٢٪ من ٢٩٥", a: 150, hint: "قربي الـ ٥٢٪ لـ ٥٠٪ (النصف)، والـ ٢٩٥ لـ ٣٠٠. نصف الـ ٣٠٠ هو ١٥٠" },
+                { q: "٧٩٪ من ٨٨", a: 72, hint: "قرب ٧٩٪ إلى ٨٠٪ وقرب ٨٨ إلى ٩٠. ٨٠٪ من ٩٠ تساوي ٧٢" }
+            ]},
+            2: { title: "حل المعادلات", questions: [
+                { q: "أ + ٧ = ١٠", a: 3, hint: "فكّر: ما العدد الذي إذا أضفته إلى ٧ حصلت على ١٠؟" },
+                { q: "٨ − ب = ٣", a: 5, hint: "كم يجب أن تكون قيمة ب ليكون ٨ − ب = ٣؟" },
+                { q: "ب + ٧ = ١٣", a: 6, hint: "مجموع ب مع ٧ يساوي ١٣ — ما قيمة ب؟" },
+                { q: "ص − ١٨ = ٢٠", a: 38, hint: "أضف ١٨ للطرفين ذهنيًا لتعرف قيمة ص." },
+                { q: "ص − ٣ = ٤", a: 7, hint: "أضِف ٣ للطرفين: ص = ٤ + ٣." },
+                { q: "٤س = ٢٠", a: 5, hint: "اقسم الطرفين على ٤: س = ٢٠ ÷ ٤." },
+                { q: "−٩ل = −٣٦", a: 4, hint: "اقسم الطرفين على −٩: ل = (−٣٦) ÷ (−٩) = ٤." }
+            ]},
+            3: { title: "التوزيع", questions: [
+                { q: "٧ ( ٣ + ٤ )", a: 49, hint: "٣ + ٤ أولًا، ثم اضرب الناتج في ٧." },
+                { q: "٥ ( ٦ + ٢ )", a: 40, hint: "٦ + ٢ ثم اضرب الناتج في ٥." },
+                { q: "٢ ( ٦ + ٧ )", a: 26, hint: "٦ + ٧ ثم اضرب في ٢." }
+            ]},
+            4: { title: "القِوى", questions: [
+                { q: "١٠⁴", a: 10000, hint: "اضرب ١٠ في نفسه ٤ مرات." },
+                { q: "٣⁴", a: 81, hint: "٣ × ٣ × ٣ × ٣." },
+                { q: "٢⁶", a: 64, hint: "٢ × ٢ × ٢ × ٢ × ٢ × ٢." },
+                { q: "٢⁴", a: 16, hint: "٢ × ٢ × ٢ × ٢." }
+            ]},
+            5: { title: "تعبيرات مركبة", questions: [
+                { q: "٣ × ٢ + ١٤ ÷ ٧", a: 8, hint: "اتّبع ترتيب العمليات: الضرب والقسمة أولًا." },
+                { q: "٥ × ٤³ + ٢", a: 322, hint: "احسب ٤³ أولاً (٦٤) ثم اضرب في ٥ وأضف ٢." },
+                { q: "٨ × ٥ − ٤ × ٣", a: 28, hint: "نفّذ الضربين (٤٠ و ١٢) ثم اطرح." }
+            ]}
+        };
+
+        const storageKey = 'scaleGame_Nibras_V6_Data';
+        window.score = 0;
+        window.unlockedStages = [1];
+        let currentLevel = 1, qIdx = 0, userInput = "", isCorrect = false;
+
+        function saveProgress() {
+            localStorage.setItem(storageKey, JSON.stringify({ score: window.score, unlocked: window.unlockedStages }));
+        }
+
+        function loadProgress() {
+            const saved = localStorage.getItem(storageKey);
+            if (saved) {
+                const data = JSON.parse(saved);
+                window.score = data.score || 0;
+                window.unlockedStages = data.unlocked || [1];
+            }
+            updateGlobalScore(window.score);
+            renderStages();
+            const sync = document.getElementById('sync-text');
+            if(sync) sync.innerText = "تمت المزامنة بنجاح ✅";
+        }
+
+        function fillThemes() {
+            ['home-themes', 'stages-themes', 'game-themes'].forEach(id => {
+                const bar = document.getElementById(id);
+                if(!bar) return;
+                bar.innerHTML = '';
+                Object.keys(themes).forEach(t => {
+                    bar.innerHTML += `<div onclick="setTheme('${t}')" class="theme-dot" style="background: ${themes[t].bg}"></div>`;
+                });
+            });
+        }
+
+        function setTheme(n) {
+            const t = themes[n]; const r = document.documentElement;
+            r.style.setProperty('--bg-color', t.bg); r.style.setProperty('--panel-color', t.panel);
+            r.style.setProperty('--secondary-bg', t.secondary); r.style.setProperty('--accent-color', t.accent);
+            updateScale();
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id === 'screen-stages') {
+                updateGlobalScore(window.score);
+                renderStages();
+            }
+        }
+
+        function renderStages() {
+            const grid = document.getElementById('stages-grid');
+            if(!grid) return;
+            grid.innerHTML = '';
+            
+            Object.keys(levelsData).forEach(id => {
+                const numId = parseInt(id);
+                const isUnlocked = window.unlockedStages.includes(numId);
+                const title = levelsData[id].title;
+                
+                grid.innerHTML += `
+                    <div onclick="handleStageClick(${numId}, 100)" class="bg-[var(--panel-color)] p-6 rounded-[2rem] border-2 ${isUnlocked ? 'border-[var(--accent-color)]/50 opacity-100' : 'border-white/5 opacity-60'} flex justify-between items-center active:scale-95 transition-all mb-4">
+                        <div>
+                            <h3 class="font-black text-lg ${isUnlocked ? 'text-white' : 'text-slate-500'}">المرحلة ${toAr(id)}: ${title}</h3>
+                            <p class="text-[10px] ${isUnlocked ? 'text-emerald-400' : 'text-amber-500'} font-bold">
+                                ${isUnlocked ? 'مفتوحة' : 'تحتاج ١٠٠ نقطة للفتح'}
+                            </p>
+                        </div>
+                        <span class="${isUnlocked ? 'text-[var(--accent-color)]' : 'text-slate-600'} text-xl">${isUnlocked ? '▶' : '🔒'}</span>
+                    </div>
+                `;
+            });
+
+            // المرحلة السادسة "قريباً" معدلة
+            grid.innerHTML += `
+                <div class="bg-[var(--panel-color)]/20 p-6 rounded-[2rem] border-2 border-dashed border-white/5 flex justify-between items-center opacity-40 mb-4 cursor-default">
+                    <div>
+                        <h3 class="font-black text-lg text-slate-600">المرحلة ٦: قريباً..</h3>
+                    </div>
+                    <span class="text-slate-600 text-xl italic">⏳</span>
+                </div>
+            `;
+        }
+
+        function updateGlobalScore(s) {
+            const g = document.getElementById('global-score-display');
+            const sEl = document.getElementById('score');
+            if(g) g.innerText = toAr(s);
+            if(sEl) sEl.innerText = toAr(s);
+        }
+
+        async function handleStageClick(id, req) {
+            if (window.unlockedStages.includes(id)) {
+                startLevel(id);
+            } else if (window.score >= req) {
+                window.score -= req;
+                window.unlockedStages.push(id);
+                saveProgress();
+                updateGlobalScore(window.score);
+                renderStages();
+                startLevel(id);
+            }
+        }
+
+        function startLevel(id) {
+            if(!levelsData[id]) return;
+            currentLevel = id; qIdx = 0;
+            const titleEl = document.getElementById('current-stage-title');
+            const totalEl = document.getElementById('total-q-label');
+            if(titleEl) titleEl.innerText = `المرحلة ${toAr(id)}: ${levelsData[id].title}`;
+            if(totalEl) totalEl.innerText = toAr(levelsData[id].questions.length);
+            loadQuestion();
+            showScreen('screen-game');
+        }
+
+        function loadQuestion() {
+            userInput = ""; isCorrect = false;
+            const q = levelsData[currentLevel].questions[qIdx];
+            document.getElementById('top-question-text').innerText = q.q;
+            document.getElementById('pan-question-text').innerText = q.q;
+            document.getElementById('q-idx-label').innerText = toAr(qIdx + 1);
+            const box = document.getElementById('answer-box');
+            if(box) box.classList.replace('border-emerald-500', 'border-emerald-500/20');
+            updateScale();
+        }
+
+        function updateScale() {
+            const beam = document.getElementById('beam-wrapper'), panL = document.getElementById('pan-left-container'), panR = document.getElementById('pan-right-container');
+            const answerDisplay = document.getElementById('answer-text'), btn = document.getElementById('check-btn');
+            if(!answerDisplay || !btn) return;
+
+            answerDisplay.innerText = userInput !== "" ? toAr(userInput) : "؟";
+            let tilt = -10;
+            if (userInput !== "" && !isCorrect) {
+                const userVal = parseInt(userInput), targetVal = levelsData[currentLevel].questions[qIdx].a;
+                tilt = Math.max(-18, Math.min(18, ((userVal - targetVal) / (targetVal || 1)) * 20));
+                btn.disabled = false;
+                btn.style.background = 'var(--accent-color)';
+                btn.style.borderColor = 'rgba(255,255,255,0.3)';
+                btn.style.color = 'white';
+                btn.innerText = "تحقق من التوازن";
+            } else if (isCorrect) {
+                tilt = 0;
+                btn.disabled = true;
+                btn.style.background = '#059669';
+                btn.style.borderColor = '#10b981';
+                btn.innerText = "متوازن! ✅";
+            } else {
+                btn.disabled = true;
+                btn.style.background = 'var(--secondary-bg)';
+                btn.style.borderColor = 'rgba(255,255,255,0.05)';
+                btn.style.color = 'rgba(255,255,255,0.2)';
+                btn.innerText = "تحقق من التوازن";
+            }
+            if(beam) beam.style.transform = `rotate(${tilt}deg)`; 
+            if(panL) panL.style.transform = `rotate(${-tilt}deg)`; 
+            if(panR) panR.style.transform = `rotate(${-tilt}deg)`;
+        }
+
+        function addNum(n) { if (userInput.length < 6 && !isCorrect) { userInput += n; updateScale(); } }
+        function clearInput() { if (!isCorrect) { userInput = ""; updateScale(); } }
+        
+        function checkAnswer() {
+            const userVal = parseInt(userInput), targetVal = levelsData[currentLevel].questions[qIdx].a;
+            const feedback = document.getElementById('feedback');
+            if (userVal === targetVal) {
+                isCorrect = true; 
+                window.score += 25;
+                updateGlobalScore(window.score);
+                saveProgress();
+                document.getElementById('answer-box').classList.replace('border-emerald-500/20', 'border-emerald-500');
+                feedback.innerHTML = `<span class="text-emerald-400 animate-bounce">✅ أحسنتِ! إجابة رائعة</span>`;
+                updateScale();
+                setTimeout(() => {
+                    qIdx++;
+                    if (qIdx < levelsData[currentLevel].questions.length) { loadQuestion(); feedback.innerHTML = ""; } 
+                    else { document.getElementById('win-modal').style.display = 'flex'; }
+                }, 1500);
+            } else {
+                feedback.innerHTML = `<span class="text-rose-400 animate-pulse">❌ غير متوازن.. حاول مرة أخرى</span>`;
+                setTimeout(() => { feedback.innerHTML = ""; }, 1500);
+            }
+        }
+
+        function showHint() { document.getElementById('hint-text').innerText = levelsData[currentLevel].questions[qIdx].hint; document.getElementById('hint-modal').style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        function closeWinModalAndGoBack() { closeModal('win-modal'); showScreen('screen-stages'); }
+
+        const pad = document.getElementById('numpad');
+        for(let i=1; i<=9; i++) pad.innerHTML += `<button onclick="addNum(${i})" class="h-11 bg-[var(--secondary-bg)] active:bg-[var(--accent-color)] rounded-xl font-black text-lg border border-white/5 shadow-inner">${toAr(i)}</button>`;
+        pad.innerHTML += `<button onclick="addNum(0)" class="h-11 bg-[var(--secondary-bg)] active:bg-[var(--accent-color)] rounded-xl font-black text-lg border border-white/5 shadow-inner">${toAr(0)}</button>`;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProgress();
+            fillThemes();
+            updateScale();
+        });
+    </script>
+</body>
+</html>
+
